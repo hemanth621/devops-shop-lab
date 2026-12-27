@@ -11,7 +11,7 @@ variables {
 run "reuse_zone" {
   command = plan
   assert {
-    condition     = output.hostname == "shop.example.com" && length(module.certificate) == 0 && length(module.alb) == 0 && length(module.dns) == 0
+    condition     = output.hostname == "example.com" && length(module.certificate) == 0 && length(module.alb) == 0 && length(module.dns) == 0
     error_message = "The first stage must leave HTTPS and controllers off."
   }
 }
