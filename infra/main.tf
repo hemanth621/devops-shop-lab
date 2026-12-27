@@ -19,5 +19,4 @@ module "cluster" {
   vpc_id             = module.network.vpc_id
   private_subnets    = module.network.private_subnets
   ebs_role_arn       = module.storage.role_arn
-  depends_on         = [module.network, module.storage]
 }
