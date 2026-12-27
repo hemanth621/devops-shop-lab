@@ -1,0 +1,26 @@
+name: AWS OIDC Connection Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  aws-connection-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: DevOpsShopLab
+
+      - name: Verify AWS Identity
+        run: aws sts get-caller-identity
+
+      - name: Verify AWS Region
+        run: echo "AWS Region - $AWS_REGION"
