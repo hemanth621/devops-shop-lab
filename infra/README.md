@@ -48,3 +48,37 @@ terraform output repositories
 This stack stops at the cluster and registries. Redis, application workloads, ingress, DNS, TLS and CI/CD are separate lessons. No public storefront is deployed. The current source still depends on services outside this lab.
 
 Remove any Kubernetes ingress, load balancer services and PVCs created in later labs first. Back up data you need. ECR repositories reject deletion while nonempty. Preserve wanted images and clear only the lab repositories before teardown. From the same infra directory and state, run terraform plan -destroy and review it, then terraform destroy. Check for remaining cloud resources and charges. The optional state bucket is managed separately.
+
+## How the modules fit together
+
+Start in [main.tf](main.tf). Run Terraform from infra, never separately inside the child modules. Each module has a variables.tf for inputs, main.tf for resources and outputs.tf for results.
+
+| Module | What it owns | What uses it |
+| --- | --- | --- |
+| [network](modules/network) | VPC, subnets, routing and one NAT gateway | Cluster receives the VPC ID and private subnet IDs |
+| [storage](modules/storage) | IAM role and policy for EBS CSI | Cluster passes the role to the EBS driver through Pod Identity |
+| [cluster](modules/cluster) | EKS, worker nodes and add-ons | Kubernetes workloads use the nodes and storage driver |
+| [registry](modules/registry) | One immutable ECR repository per application service | Image builds use the repository URLs |
+
+For an existing deployment keep the same backend, state key and workspace. Run terraform init again after pulling the module changes. The moved.tf mappings preserve the original addresses through Terraform state migration. Review the plan for unexpected replacements before applying. Do not create a second state for this refactor.
+
+## Application requirements
+
+The following are proposed internal service names and ports based on the upstream demo. The current Compose lab covers only cart and Redis.
+
+| Service | Port | Runtime dependencies |
+| --- | --- | --- |
+| frontend | 8080 HTTP | Cart, checkout, catalog, currency, shipping, ads, recommendations and image assets |
+| product-catalog | 3550 gRPC | Bundled products/products.json |
+| cart | 7070 gRPC | REDIS_ADDR=redis:6379 |
+| checkout | 5050 gRPC | CART_ADDR, PRODUCT_CATALOG_ADDR, PAYMENT_ADDR, SHIPPING_ADDR, CURRENCY_ADDR and EMAIL_ADDR |
+| payment | 50051 gRPC | Simulated payment processing |
+| redis | 6379 TCP | Internal service. Use a StatefulSet with a PVC and an EBS-backed StorageClass for persistence on EKS. |
+
+To run the full store, provide the missing services or simplify those calls first. Supply product images, configure or disable flagd and configure telemetry exporters. Leave KAFKA_ADDR unset to skip checkout event publishing. The five services do not require an RDS database. No separate Redis ECR repository is needed when using the official image.
+
+For a first Kubernetes lab, deploy Redis and cart with internal Services, then verify a cart write and read. Add the remaining services after resolving their dependencies. Expose only the frontend through an ingress controller. The subnet tags prepare for an ALB but do not install its controller.
+
+## Offline checks
+
+After initialization, run terraform test. The tests mock AWS to check the five repository names and reject an unrestricted cluster API CIDR. They do not verify AWS capacity or IAM permissions.

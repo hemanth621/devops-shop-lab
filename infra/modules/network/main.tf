@@ -8,7 +8,7 @@ data "aws_availability_zones" "available" {
 module "vpc" {
   source               = "terraform-aws-modules/vpc/aws"
   version              = "6.0.1"
-  name                 = local.name
+  name                 = var.name
   cidr                 = "10.42.0.0/16"
   azs                  = slice(data.aws_availability_zones.available.names, 0, 2)
   public_subnets       = ["10.42.0.0/24", "10.42.1.0/24"]

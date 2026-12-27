@@ -7,7 +7,7 @@ resource "aws_iam_role" "ebs" {
       Principal = { Service = "pods.eks.amazonaws.com" }
       Action    = ["sts:AssumeRole", "sts:TagSession"]
       Condition = { StringEquals = {
-        "aws:RequestTag/eks-cluster-name"           = local.name
+        "aws:RequestTag/eks-cluster-name"           = var.cluster_name
         "aws:RequestTag/kubernetes-namespace"       = "kube-system"
         "aws:RequestTag/kubernetes-service-account" = "ebs-csi-controller-sa"
       } }
