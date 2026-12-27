@@ -8,7 +8,8 @@ variable "account_id" {
 variable "region" { default = "ap-south-1" }
 variable "cluster_name" { default = "devops-shop-dev" }
 variable "domain" {
-  type = string
+  type    = string
+  default = "hemant-h.shop"
   validation {
     condition     = length(var.domain) < 249 && length(split(".", var.domain)) >= 2 && alltrue([for label in split(".", var.domain) : can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", label))])
     error_message = "Use a lowercase zone name without a trailing dot."
