@@ -12,7 +12,7 @@ using System.Diagnostics;
 
 namespace cart.cartstore;
 
-public class ValkeyCartStore : ICartStore
+public class RedisCartStore : ICartStore
 {
     private readonly ILogger _logger;
     private const string CartFieldName = "cart";
@@ -41,13 +41,13 @@ public class ValkeyCartStore : ICartStore
         });
     private readonly ConfigurationOptions _redisConnectionOptions;
 
-    public ValkeyCartStore(ILogger<ValkeyCartStore> logger, string valkeyAddress)
+    public RedisCartStore(ILogger<RedisCartStore> logger, string redisAddress)
     {
         _logger = logger;
         // Serialize empty cart into byte array.
         var cart = new Oteldemo.Cart();
         _emptyCartBytes = cart.ToByteArray();
-        _connectionString = $"{valkeyAddress},ssl=false,allowAdmin=true,abortConnect=false";
+        _connectionString = $"{redisAddress},ssl=false,abortConnect=false";
 
         _redisConnectionOptions = ConfigurationOptions.Parse(_connectionString);
 
