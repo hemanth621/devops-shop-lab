@@ -6,10 +6,10 @@ This optional Terraform root uses its own state. Apply the parent infra project 
 
 From infra/edge copy terraform.tfvars.example to terraform.tfvars. Enter the same AWS account ID and region as the cluster. The storefront uses the zone apex (hemant-h.shop by default). Students must set domain to a public zone they control. Check existing apex A and AAAA records before publishing to avoid redirecting another site. Leave create_zone false to look up a single existing public zone in this account. Use true only to create a new zone. Keep this setting unchanged after creation.
 
-For remote state copy backend.tf.example to backend.tf before initialization and pass -backend-config="bucket=YOUR_BUCKET" to terraform init. Never share the parent state key. Otherwise use persistent, private local state.
+Use the [S3 bootstrap guide](../bootstrap/README.md) and export the same TF_STATE_BUCKET as the parent stack. This root uses its own edge.tfstate key.
 
 ~~~bash
-terraform init
+terraform init -backend-config="bucket=${TF_STATE_BUCKET:?Set TF_STATE_BUCKET}"
 terraform validate
 terraform test
 terraform plan -out=zone.tfplan

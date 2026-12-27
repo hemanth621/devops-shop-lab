@@ -21,12 +21,12 @@ cp terraform.tfvars.example terraform.tfvars
 
 Edit terraform.tfvars with the intended account ID and your workstation's public IPv4 address followed by /32. Replace both example values. Check EKS version availability and EC2 quotas before applying.
 
-For shared use, arrange a private versioned S3 bucket in Mumbai first. Copy backend.tf.example to backend.tf and run terraform init -backend-config="bucket=YOUR_BUCKET" instead of the first command below. Give the lab role access to the state and lock objects. Keep local state only on a persistent private machine. Never commit state, credentials or saved plans.
+Follow the [S3 bootstrap guide](bootstrap/README.md) first and export TF_STATE_BUCKET. For existing local state, follow its migration steps before initialization.
 
 ## Plan, review and provision
 
 ~~~bash
-terraform init
+terraform init -backend-config="bucket=${TF_STATE_BUCKET:?Set TF_STATE_BUCKET}"
 terraform fmt -check
 terraform validate
 terraform plan -out=dev.tfplan
@@ -47,7 +47,7 @@ terraform output repositories
 
 This stack stops at the cluster and registries. Redis, application workloads, ingress, DNS, TLS and CI/CD are separate lessons. No public storefront is deployed. The current source still depends on services outside this lab.
 
-Remove any Kubernetes ingress, load balancer services and PVCs created in later labs first. Back up data you need. ECR repositories reject deletion while nonempty. Preserve wanted images and clear only the lab repositories before teardown. From the same infra directory and state, run terraform plan -destroy and review it, then terraform destroy. Check for remaining cloud resources and charges. The optional state bucket is managed separately.
+Remove any Kubernetes ingress, load balancer services and PVCs created in later labs first. Back up data you need. ECR repositories reject deletion while nonempty. Preserve wanted images and clear only the lab repositories before teardown. From the same infra directory and state, run terraform plan -destroy and review it, then terraform destroy. Check for remaining cloud resources and charges. The state bucket is managed separately.
 
 ## How the modules fit together
 
