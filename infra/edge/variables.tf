@@ -17,7 +17,7 @@ variable "domain" {
 }
 variable "create_zone" { default = false }
 variable "enable_https" { default = false }
-locals { host = format("shop.%s", var.domain) }
+locals { host = var.domain }
 output "hostname" { value = local.host }
 output "name_servers" { value = module.zone.servers }
 output "certificate_arn" { value = one(module.certificate[*].arn) }
