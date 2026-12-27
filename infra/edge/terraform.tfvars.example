@@ -1,4 +1,4 @@
 account_id = "123456789012"
-domain = "example.com"
+domain = "hemant-h.shop"
 create_zone = false
 enable_https = false
