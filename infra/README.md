@@ -82,3 +82,7 @@ For a first Kubernetes lab, deploy Redis and cart with internal Services, then v
 ## Offline checks
 
 After initialization, run terraform test. The tests mock AWS to check the five repository names and reject an unrestricted cluster API CIDR. They do not verify AWS capacity or IAM permissions.
+
+## Optional DNS and HTTPS
+
+After provisioning EKS, follow the [edge lab](edge/README.md) for Route 53, ACM DNS validation, ALB, ExternalDNS and Pod Identity. Use a separate state key. Destroy the edge stack before EKS.
