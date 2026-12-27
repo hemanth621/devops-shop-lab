@@ -27,7 +27,7 @@ resource "helm_release" "controller" {
     registry       = "txt"
     txtOwnerId     = var.cluster
     domainFilters  = [var.host]
-    extraArgs      = ["--aws-zone-type=public", format("--zone-id-filter=%s", var.zone_id), "--ingress-class=alb"]
+    extraArgs      = ["--aws-zone-type=public", format("--zone-id-filter=%s", var.zone_id), "--ingress-class=alb", format("--regex-domain-filter=^%s[.]?$", replace(var.host, ".", "[.]"))]
   })]
   depends_on = [module.identity]
 }
