@@ -17,6 +17,10 @@ services:
       REDIS_ADDR: redis:6379
       ASPNETCORE_URLS: http://+:7070
       ASPNETCORE_Kestrel__EndpointDefaults__Protocols: Http2
+ feature/shop-dependencies
+      OTEL_SERVICE_NAME: cart
+
+ main
     depends_on:
       redis:
         condition: service_healthy
@@ -27,6 +31,10 @@ services:
     image: devops-shop/product-catalog:v1
     environment:
       PRODUCT_CATALOG_PORT: "8088"
+ feature/shop-dependencies
+      OTEL_SERVICE_NAME: product-catalog
+
+ main
     ports:
       - "127.0.0.1:8088:8088"
 
@@ -38,6 +46,45 @@ services:
     ports:
       - "127.0.0.1:50051:50051"
 
+ feature/shop-dependencies
+  currency:
+    image: devops-shop/currency:v1
+    environment:
+      VERSION: "2.0.0"
+      CURRENCY_PORT: "7000"
+      OTEL_SERVICE_NAME: currency
+
+  quote:
+    image: devops-shop/quote:v1
+    environment:
+      QUOTE_PORT: "8090"
+      OTEL_SERVICE_NAME: quote
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 8090) ? 0 : 1);"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  shipping:
+    image: devops-shop/shipping:v1
+    environment:
+      SHIPPING_PORT: "50050"
+      QUOTE_ADDR: http://quote:8090
+      OTEL_SERVICE_NAME: shipping
+    depends_on:
+      quote:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - /bin/grpc_health_probe
+        - -addr=localhost:50050
+        - -service=oteldemo.ShippingService
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+ main
   checkout:
     image: devops-shop/checkout:v1
     environment:
@@ -48,10 +95,25 @@ services:
       SHIPPING_ADDR: shipping:50050
       CURRENCY_ADDR: currency:7000
       EMAIL_ADDR: http://email:8080
+ feature/shop-dependencies
+      OTEL_SERVICE_NAME: checkout
+    depends_on:
+      cart:
+        condition: service_started
+      payment:
+        condition: service_started
+      product-catalog:
+        condition: service_started
+      currency:
+        condition: service_started
+      shipping:
+        condition: service_healthy
+
     depends_on:
       - cart
       - payment
       - product-catalog
+ main
     ports:
       - "127.0.0.1:5050:5050"
 
@@ -67,10 +129,31 @@ services:
       SHIPPING_ADDR: shipping:50050
       AD_ADDR: ad:9555
       RECOMMENDATION_ADDR: recommendation:9001
+ feature/shop-dependencies
+
+      # OpenTelemetry configuration
+      ENV_PLATFORM: "local"
+      WEB_OTEL_SERVICE_NAME: "frontend-web"
+      OTEL_SERVICE_NAME: "frontend"
+      PUBLIC_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://localhost:4318/v1/traces"
+
+    depends_on:
+      cart:
+        condition: service_started
+      checkout:
+        condition: service_started
+      product-catalog:
+        condition: service_started
+      currency:
+        condition: service_started
+      shipping:
+        condition: service_healthy
+
     depends_on:
       - cart
       - checkout
       - product-catalog
+ main
     ports:
       - "127.0.0.1:8080:8080"
 
