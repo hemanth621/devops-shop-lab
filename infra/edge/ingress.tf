@@ -1,6 +1,5 @@
-output "frontend_ingress" {
-  description = "Apply only after the shop/frontend Service exists on port 8080."
-  value = var.enable_https ? yamlencode({
+locals {
+  frontend_manifest = var.enable_https ? {
     apiVersion = "networking.k8s.io/v1"
     kind       = "Ingress"
     metadata = {
@@ -18,5 +17,11 @@ output "frontend_ingress" {
     spec = { ingressClassName = "alb", rules = [{ host = local.host, http = { paths = [{
       path = "/", pathType = "Prefix", backend = { service = { name = "frontend", port = { number = 8080 } } }
     }] } }] }
-  }) : null
+  } : null
 }
+
+output "frontend_ingress" {
+  description = "Preview only. Do not apply separately when publish_frontend is true."
+  value       = var.enable_https ? yamlencode(local.frontend_manifest) : null
+}
+
