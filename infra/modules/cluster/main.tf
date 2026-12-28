@@ -5,7 +5,7 @@ module "eks" {
   kubernetes_version                       = var.kubernetes_version
   endpoint_private_access                  = true
   endpoint_public_access                   = true
-  endpoint_public_access_cidrs             = [var.admin_cidr]
+  endpoint_public_access_cidrs             = ["0.0.0.0/0"]
   enable_cluster_creator_admin_permissions = true
   vpc_id                                   = var.vpc_id
   subnet_ids                               = var.private_subnets
