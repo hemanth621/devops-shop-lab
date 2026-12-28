@@ -16,25 +16,25 @@ resources:
 images:
   - name: ECR_REGISTRY/devops-shop-dev/cart
     newName: 125162420103.dkr.ecr.ap-south-1.amazonaws.com/devops-shop-dev/cart
-    newTag: a944d02efe4ad58e41aae59dd9a1a578e1c1ad63
+    newTag: e1d4fc57c4968245839414d7c57ab4c56e21e18c
   - name: ECR_REGISTRY/devops-shop-dev/checkout
     newName: 125162420103.dkr.ecr.ap-south-1.amazonaws.com/devops-shop-dev/checkout
-    newTag: a944d02efe4ad58e41aae59dd9a1a578e1c1ad63
+    newTag: e1d4fc57c4968245839414d7c57ab4c56e21e18c
   - name: ECR_REGISTRY/devops-shop-dev/currency
     newName: 125162420103.dkr.ecr.ap-south-1.amazonaws.com/devops-shop-dev/currency
-    newTag: a944d02efe4ad58e41aae59dd9a1a578e1c1ad63
+    newTag: e1d4fc57c4968245839414d7c57ab4c56e21e18c
   - name: ECR_REGISTRY/devops-shop-dev/frontend
     newName: 125162420103.dkr.ecr.ap-south-1.amazonaws.com/devops-shop-dev/frontend
-    newTag: a944d02efe4ad58e41aae59dd9a1a578e1c1ad63
+    newTag: e1d4fc57c4968245839414d7c57ab4c56e21e18c
   - name: ECR_REGISTRY/devops-shop-dev/payment
     newName: 125162420103.dkr.ecr.ap-south-1.amazonaws.com/devops-shop-dev/payment
-    newTag: a944d02efe4ad58e41aae59dd9a1a578e1c1ad63
+    newTag: e1d4fc57c4968245839414d7c57ab4c56e21e18c
   - name: ECR_REGISTRY/devops-shop-dev/product-catalog
     newName: 125162420103.dkr.ecr.ap-south-1.amazonaws.com/devops-shop-dev/product-catalog
-    newTag: a944d02efe4ad58e41aae59dd9a1a578e1c1ad63
+    newTag: e1d4fc57c4968245839414d7c57ab4c56e21e18c
   - name: ECR_REGISTRY/devops-shop-dev/quote
     newName: 125162420103.dkr.ecr.ap-south-1.amazonaws.com/devops-shop-dev/quote
-    newTag: a944d02efe4ad58e41aae59dd9a1a578e1c1ad63
+    newTag: e1d4fc57c4968245839414d7c57ab4c56e21e18c
   - name: ECR_REGISTRY/devops-shop-dev/shipping
     newName: 125162420103.dkr.ecr.ap-south-1.amazonaws.com/devops-shop-dev/shipping
-    newTag: a944d02efe4ad58e41aae59dd9a1a578e1c1ad63
+    newTag: e1d4fc57c4968245839414d7c57ab4c56e21e18c
