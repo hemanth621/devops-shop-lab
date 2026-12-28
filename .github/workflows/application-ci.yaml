@@ -117,3 +117,99 @@ jobs:
           docker push "$target"
           echo "Published $target" >> "$GITHUB_STEP_SUMMARY"
 
+  promote:
+    name: Update shop image tags in Git
+    needs: publish
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      revision: ${{ steps.release.outputs.revision }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          fetch-depth: 0
+      - id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          file=k8s/kustomization.yaml
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard FETCH_HEAD
+            git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+            if ! git diff --quiet "$GITHUB_SHA" HEAD -- src pb .dockerignore .github/workflows/application-ci.yaml; then
+              echo "::notice::Newer build inputs on main. Skipping stale release."
+              exit 0
+            fi
+            test "$(grep -c '^    newTag: ' "$file")" = 8
+            sed -i "s/^    newTag: .*/    newTag: $GITHUB_SHA/" "$file"
+            kubectl kustomize k8s > "$RUNNER_TEMP/shop.yaml"
+            for app in cart checkout currency frontend payment product-catalog quote shipping; do
+              grep -Fq "image: $REGISTRY/devops-shop-dev/$app:$GITHUB_SHA" "$RUNNER_TEMP/shop.yaml"
+            done
+            if ! git diff --quiet -- "$file"; then
+              git add "$file"
+              git commit -m "Deploy shop images from $GITHUB_SHA"
+              git push origin HEAD:main || continue
+            fi
+            echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            exit 0
+          done
+          echo "::error::Cannot push GitOps update. Check main branch rules and Actions write permissions."
+          exit 1
+        env:
+          REGISTRY: ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com
+
+  rollout:
+    name: Verify Argo CD and EKS rollout
+    needs: promote
+    if: needs.promote.outputs.revision != ''
+    runs-on: ${{ vars.EKS_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
+      - name: Wait for the published images and healthy workloads
+        shell: bash
+        env:
+          KUBECONFIG: ${{ runner.temp }}/shop-kubeconfig
+          REGISTRY: ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$KUBECONFIG"' EXIT
+          aws eks update-kubeconfig --name devops-shop-dev
+          for i in {1..60}; do
+            status=$(kubectl -n argocd get applications.argoproj.io shop -o json)
+            jq -r '[.status.sync.status,.status.health.status,.status.operationState.message] | @tsv' <<< "$status"
+            if jq -e '.status.sync.status=="Synced" and .status.health.status=="Healthy"' <<< "$status" >/dev/null; then
+              kubectl -n shop get deployments -o json > "$RUNNER_TEMP/deployments.json"
+              ready=true
+              for app in cart checkout currency frontend payment product-catalog quote shipping; do
+                jq -e --arg n "$app" --arg img "$REGISTRY/devops-shop-dev/$app:$GITHUB_SHA" \
+                  'any(.items[]; .metadata.name==$n and .spec.template.spec.containers[0].image==$img)' \
+                  "$RUNNER_TEMP/deployments.json" >/dev/null || ready=false
+              done
+              if [[ "$ready" == true ]]; then
+                kubectl -n shop rollout status statefulset/redis --timeout=120s
+                for app in cart checkout currency frontend payment product-catalog quote shipping; do
+                  kubectl -n shop rollout status "deployment/$app" --timeout=120s
+                done
+                echo "Deployed $GITHUB_SHA to devops-shop-dev" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
+            sleep 15
+          done
+          kubectl -n shop get pods,pvc
+          exit 1

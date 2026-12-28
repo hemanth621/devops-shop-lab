@@ -66,9 +66,9 @@ resource "helm_release" "shop" {
           path           = "k8s"
         }
         syncPolicy = {
-          automated   = { selfHeal = true, prune = false }
-          syncOptions = ["CreateNamespace=true"]
-          retry       = { limit = 5 }
+          # The existing shop namespace is managed outside this Application.
+          automated = { selfHeal = true, prune = false }
+          retry     = { limit = 5 }
         }
       }
     }
