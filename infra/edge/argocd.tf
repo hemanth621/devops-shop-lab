@@ -43,6 +43,7 @@ resource "helm_release" "shop" {
         sourceRepos  = [local.shop_repo]
         destinations = [local.shop_destination]
         clusterResourceWhitelist = [
+          { group = "", kind = "Namespace" },
           { group = "storage.k8s.io", kind = "StorageClass" }
         ]
         namespaceResourceWhitelist = [
