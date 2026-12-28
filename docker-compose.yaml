@@ -1,0 +1,78 @@
+services:
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  cart:
+    image: devops-shop/cart:v1
+    environment:
+      REDIS_ADDR: redis:6379
+      ASPNETCORE_URLS: http://+:7070
+      ASPNETCORE_Kestrel__EndpointDefaults__Protocols: Http2
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:7070:7070"
+
+  product-catalog:
+    image: devops-shop/product-catalog:v1
+    environment:
+      PRODUCT_CATALOG_PORT: "8088"
+    ports:
+      - "127.0.0.1:8088:8088"
+
+  payment:
+    image: devops-shop/payment:v1
+    environment:
+      PAYMENT_PORT: "50051"
+      OTEL_SERVICE_NAME: payment
+    ports:
+      - "127.0.0.1:50051:50051"
+
+  checkout:
+    image: devops-shop/checkout:v1
+    environment:
+      CHECKOUT_PORT: "5050"
+      CART_ADDR: cart:7070
+      PRODUCT_CATALOG_ADDR: product-catalog:8088
+      PAYMENT_ADDR: payment:50051
+      SHIPPING_ADDR: shipping:50050
+      CURRENCY_ADDR: currency:7000
+      EMAIL_ADDR: http://email:8080
+    depends_on:
+      - cart
+      - payment
+      - product-catalog
+    ports:
+      - "127.0.0.1:5050:5050"
+
+  frontend:
+    image: devops-shop/frontend:v1
+    environment:
+      PORT: "8080"
+      HOSTNAME: "0.0.0.0"
+      CART_ADDR: cart:7070
+      PRODUCT_CATALOG_ADDR: product-catalog:8088
+      CHECKOUT_ADDR: checkout:5050
+      CURRENCY_ADDR: currency:7000
+      SHIPPING_ADDR: shipping:50050
+      AD_ADDR: ad:9555
+      RECOMMENDATION_ADDR: recommendation:9001
+    depends_on:
+      - cart
+      - checkout
+      - product-catalog
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  redis-data:
