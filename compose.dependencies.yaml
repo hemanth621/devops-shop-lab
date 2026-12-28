@@ -1,0 +1,40 @@
+services:
+  currency:
+    image: devops-shop/currency:v1
+    build:
+      context: .
+      dockerfile: src/currency/Dockerfile
+    environment:
+      VERSION: "2.0.0"
+      CURRENCY_PORT: "7000"
+      OTEL_SERVICE_NAME: currency
+  quote:
+    image: devops-shop/quote:v1
+    build:
+      context: .
+      dockerfile: src/quote/Dockerfile
+    environment:
+      QUOTE_PORT: "8090"
+      OTEL_SERVICE_NAME: quote
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 8090) ? 0 : 1);"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  shipping:
+    image: devops-shop/shipping:v1
+    build:
+      context: .
+      dockerfile: src/shipping/Dockerfile
+    environment:
+      SHIPPING_PORT: "50050"
+      QUOTE_ADDR: http://quote:8090
+      OTEL_SERVICE_NAME: shipping
+    depends_on:
+      quote:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/bin/grpc_health_probe", "-addr=localhost:50050", "-service=oteldemo.ShippingService"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
