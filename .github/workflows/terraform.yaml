@@ -13,6 +13,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'infra/edge/**'
       - 'infra/*.tf'
       - 'infra/*.tfvars'
       - 'infra/.terraform.lock.hcl'
@@ -29,6 +30,10 @@ on:
           - apply
           - destroy-plan
           - destroy
+          - edge-plan
+          - edge-apply
+          - edge-destroy-plan
+          - edge-destroy
         default: plan
         required: true
 
@@ -45,6 +50,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  EDGE_BUCKET: ${{ vars.TF_STATE_BUCKET || 'devops-shop-tfstate-125162420103-ap-south-1' }}
   TF_IN_AUTOMATION: 'true'
   TF_INPUT: 'false'
   TF_VAR_region: ${{ vars.AWS_REGION }}
@@ -86,6 +92,11 @@ jobs:
 
       - name: Terraform Validate
         run: terraform validate
+
+      - name: Validate infrastructure controllers and DNS
+        run: |
+          terraform -chdir=edge init -backend=false
+          terraform -chdir=edge validate
 
   # ==========================================
   # JOB 2: TERRAFORM PLAN AND APPLY
@@ -236,6 +247,21 @@ jobs:
       - name: Terraform Validate
         run: terraform validate
 
+      - name: Block core deletion while Edge resources remain
+        if: inputs.operation == 'destroy'
+        shell: bash
+        run: |
+          set -euo pipefail
+          key=devops-shop-lab/dev/edge.tfstate
+          match=$(aws s3api list-objects-v2 --bucket "$EDGE_BUCKET" --prefix "$key" --query "Contents[?Key=='$key'].Key" --output text)
+          if [[ "$match" == "$key" ]]; then
+            aws s3 cp "s3://$EDGE_BUCKET/$key" - --only-show-errors |
+              jq -e '(.resources | type == "array") and ([.resources[] | select(.mode=="managed") | .instances[]] | length==0)' >/dev/null ||
+              { echo "::error::Edge state is unreadable or still manages resources. Review edge-destroy-plan before deleting EKS."; exit 1; }
+          elif [[ -n "$match" && "$match" != None ]]; then
+            exit 1
+          fi
+
       - name: Terraform Destroy Plan
         run: |
           terraform plan \
@@ -253,3 +279,61 @@ jobs:
             -lock-timeout=5m \
             -no-color \
             destroy.tfplan
+
+  edge:
+    name: Infrastructure DNS, HTTPS and controllers
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && startsWith(inputs.operation, 'edge-')
+    runs-on: ${{ vars.EKS_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: infra/edge
+        shell: bash
+    env:
+      TF_VAR_enable_https: 'true'
+      TF_VAR_create_zone: ${{ vars.EDGE_CREATE_ZONE || 'false' }}
+      TF_VAR_domain: ${{ vars.EDGE_DOMAIN || 'hemant-h.shop' }}
+      TF_VAR_cluster_name: devops-shop-dev
+      OP: ${{ inputs.operation }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require explicit Edge deletion confirmation
+        if: inputs.operation == 'edge-destroy' && inputs.confirm_destroy != 'destroy'
+        run: |
+          echo "::error::Remove the shop Ingress and verify ALB cleanup first. Confirm with destroy."
+          exit 1
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.12.2
+          terraform_wrapper: false
+      - name: Initialize existing Edge backend
+        run: |
+          terraform init -backend-config="bucket=$EDGE_BUCKET"
+          terraform validate
+      - name: Check EKS connectivity and plan
+        run: |
+          set -euo pipefail
+          endpoint=$(aws eks describe-cluster --name "$TF_VAR_cluster_name" --query cluster.endpoint --output text)
+          aws eks describe-cluster --name "$TF_VAR_cluster_name" --query cluster.certificateAuthority.data --output text | base64 -d > "$RUNNER_TEMP/edge-ca.crt"
+          curl --cacert "$RUNNER_TEMP/edge-ca.crt" -sS --connect-timeout 10 --max-time 20 -o /dev/null "$endpoint/version" ||
+            { echo "::error::Set EKS_RUNNER to a trusted runner with cluster network access."; exit 1; }
+          args=()
+          if [[ "$OP" == edge-destroy* ]]; then
+            args+=(-destroy)
+          fi
+          terraform plan "${args[@]}" -var=enable_https=true -lock-timeout=5m -no-color -out=edge.tfplan
+          if [[ "$OP" == edge-apply ]]; then
+            terraform show -json edge.tfplan | jq -e '[.resource_changes[]? | select(.change.actions | index("delete"))] | length == 0' >/dev/null
+          fi
+      - name: Apply saved Edge plan
+        if: inputs.operation == 'edge-apply' || inputs.operation == 'edge-destroy'
+        run: terraform apply -lock-timeout=5m -no-color edge.tfplan
+
