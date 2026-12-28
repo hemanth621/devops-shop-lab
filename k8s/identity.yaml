@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: redis
+  namespace: shop
+---
+apiVersion: secrets-store.csi.x-k8s.io/v1
+kind: SecretProviderClass
+metadata:
+  name: redis
+  namespace: shop
+spec:
+  provider: aws
+  parameters:
+    region: ap-south-1
+    usePodIdentity: 'true'
+    objects: "- objectName: \"devops-shop/dev/redis-password\"\n  objectType: \"secretsmanager\"\n  objectAlias: \"password\"\n"
+  secretObjects:
+  - secretName: redis-auth
+    type: Opaque
+    data:
+    - objectName: password
+      key: password

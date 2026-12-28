@@ -1,0 +1,141 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-headless
+  namespace: shop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: redis
+  ports:
+  - name: app
+    port: 6379
+    targetPort: 6379
+  clusterIP: None
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: shop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: redis
+  ports:
+  - name: app
+    port: 6379
+    targetPort: 6379
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: redis
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: redis
+    spec:
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      containers:
+      - name: redis
+        image: redis:7-alpine
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: app
+          containerPort: 6379
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            memory: 512Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+        startupProbe:
+          exec:
+            command:
+            - sh
+            - -ec
+            - REDISCLI_AUTH="$(cat /mnt/secret/password)" redis-cli ping | grep -qx PONG
+          periodSeconds: 3
+          timeoutSeconds: 2
+          failureThreshold: 40
+        readinessProbe:
+          exec:
+            command:
+            - sh
+            - -ec
+            - REDISCLI_AUTH="$(cat /mnt/secret/password)" redis-cli ping | grep -qx PONG
+          periodSeconds: 5
+          timeoutSeconds: 2
+          failureThreshold: 3
+        livenessProbe:
+          exec:
+            command:
+            - sh
+            - -ec
+            - REDISCLI_AUTH="$(cat /mnt/secret/password)" redis-cli ping | grep -qx PONG
+          periodSeconds: 15
+          timeoutSeconds: 2
+          failureThreshold: 5
+        args:
+        - 'umask 077
+
+          pw=$(cat /mnt/secret/password)
+
+          case "$pw" in *[!A-Za-z0-9]*|'''') echo "Expected an alphanumeric Redis password" >&2; exit 1;; esac
+
+          [ "${#pw}" -ge 32 ] || exit 1
+
+          printf ''requirepass %s\n'' "$pw" > /run/shop/redis.conf
+
+          unset pw
+
+          exec redis-server /run/shop/redis.conf --dir /data --appendonly yes'
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: credentials
+          mountPath: /mnt/secret
+          readOnly: true
+        - name: runtime
+          mountPath: /run/shop
+        command:
+        - sh
+        - -ec
+      volumes:
+      - name: credentials
+        csi:
+          driver: secrets-store.csi.k8s.io
+          readOnly: true
+          volumeAttributes:
+            secretProviderClass: redis
+      - name: runtime
+        emptyDir:
+          medium: Memory
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+      serviceAccountName: redis
+  serviceName: redis-headless
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      storageClassName: shop-gp3
+      resources:
+        requests:
+          storage: 2Gi
