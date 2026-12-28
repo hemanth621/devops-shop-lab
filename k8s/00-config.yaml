@@ -1,0 +1,92 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cart-config
+  namespace: shop
+data:
+  ASPNETCORE_URLS: http://+:7070
+  ASPNETCORE_Kestrel__EndpointDefaults__Protocols: Http2
+  OTEL_SERVICE_NAME: cart
+  Logging__LogLevel__Default: Information
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: product-catalog-config
+  namespace: shop
+data:
+  PRODUCT_CATALOG_PORT: '8088'
+  OTEL_SERVICE_NAME: product-catalog
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: payment-config
+  namespace: shop
+data:
+  PAYMENT_PORT: '50051'
+  OTEL_SERVICE_NAME: payment
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: currency-config
+  namespace: shop
+data:
+  VERSION: 2.0.0
+  CURRENCY_PORT: '7000'
+  OTEL_SERVICE_NAME: currency
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: quote-config
+  namespace: shop
+data:
+  QUOTE_PORT: '8090'
+  OTEL_SERVICE_NAME: quote
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shipping-config
+  namespace: shop
+data:
+  SHIPPING_PORT: '50050'
+  QUOTE_ADDR: http://quote:8090
+  OTEL_SERVICE_NAME: shipping
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: checkout-config
+  namespace: shop
+data:
+  CHECKOUT_PORT: '5050'
+  CART_ADDR: cart:7070
+  PRODUCT_CATALOG_ADDR: product-catalog:8088
+  PAYMENT_ADDR: payment:50051
+  SHIPPING_ADDR: shipping:50050
+  CURRENCY_ADDR: currency:7000
+  EMAIL_ADDR: http://email:8080
+  OTEL_SERVICE_NAME: checkout
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-config
+  namespace: shop
+data:
+  PORT: '8080'
+  HOSTNAME: 0.0.0.0
+  CART_ADDR: cart:7070
+  PRODUCT_CATALOG_ADDR: product-catalog:8088
+  CHECKOUT_ADDR: checkout:5050
+  CURRENCY_ADDR: currency:7000
+  SHIPPING_ADDR: shipping:50050
+  AD_ADDR: ad:9555
+  RECOMMENDATION_ADDR: recommendation:9001
+  ENV_PLATFORM: local
+  WEB_OTEL_SERVICE_NAME: frontend-web
+  OTEL_SERVICE_NAME: frontend
+  PUBLIC_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://localhost:4318/v1/traces
