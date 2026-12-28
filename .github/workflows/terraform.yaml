@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'infra/edge/**'
       - 'infra/*.tf'
       - 'infra/*.tfvars'
       - 'infra/.terraform.lock.hcl'
@@ -282,7 +283,17 @@ jobs:
 
   edge:
     name: Infrastructure DNS, HTTPS and controllers
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && startsWith(inputs.operation, 'edge-')
+    needs: terraform
+    # Manual Edge-only operations intentionally skip the core job.
+    if: |
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (
+        (needs.terraform.result == 'success' &&
+          (github.event_name == 'push' ||
+            (github.event_name == 'workflow_dispatch' && inputs.operation == 'apply'))) ||
+        (needs.terraform.result == 'skipped' &&
+          github.event_name == 'workflow_dispatch' && startsWith(inputs.operation, 'edge-'))
+      )
     runs-on: ${{ vars.EKS_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     permissions:
@@ -297,7 +308,7 @@ jobs:
       TF_VAR_create_zone: ${{ vars.EDGE_CREATE_ZONE || 'false' }}
       TF_VAR_domain: ${{ vars.EDGE_DOMAIN || 'hemant-h.shop' }}
       TF_VAR_cluster_name: devops-shop-dev
-      OP: ${{ inputs.operation }}
+      OP: ${{ needs.terraform.result == 'success' && 'edge-apply' || inputs.operation }}
     steps:
       - uses: actions/checkout@v4
       - name: Require explicit Edge deletion confirmation
@@ -334,6 +345,5 @@ jobs:
             terraform show -json edge.tfplan | jq -e '[.resource_changes[]? | select(.change.actions | index("delete"))] | length == 0' >/dev/null
           fi
       - name: Apply saved Edge plan
-        if: inputs.operation == 'edge-apply' || inputs.operation == 'edge-destroy'
+        if: env.OP == 'edge-apply' || env.OP == 'edge-destroy'
         run: terraform apply -lock-timeout=5m -no-color edge.tfplan
-
