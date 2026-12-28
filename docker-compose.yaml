@@ -17,7 +17,10 @@ services:
       REDIS_ADDR: redis:6379
       ASPNETCORE_URLS: http://+:7070
       ASPNETCORE_Kestrel__EndpointDefaults__Protocols: Http2
+ feature/shop-dependencies
       OTEL_SERVICE_NAME: cart
+
+ main
     depends_on:
       redis:
         condition: service_healthy
@@ -28,7 +31,10 @@ services:
     image: devops-shop/product-catalog:v1
     environment:
       PRODUCT_CATALOG_PORT: "8088"
+ feature/shop-dependencies
       OTEL_SERVICE_NAME: product-catalog
+
+ main
     ports:
       - "127.0.0.1:8088:8088"
 
@@ -40,6 +46,7 @@ services:
     ports:
       - "127.0.0.1:50051:50051"
 
+ feature/shop-dependencies
   currency:
     image: devops-shop/currency:v1
     environment:
@@ -77,6 +84,7 @@ services:
       timeout: 3s
       retries: 15
 
+ main
   checkout:
     image: devops-shop/checkout:v1
     environment:
@@ -87,6 +95,7 @@ services:
       SHIPPING_ADDR: shipping:50050
       CURRENCY_ADDR: currency:7000
       EMAIL_ADDR: http://email:8080
+ feature/shop-dependencies
       OTEL_SERVICE_NAME: checkout
     depends_on:
       cart:
@@ -99,6 +108,12 @@ services:
         condition: service_started
       shipping:
         condition: service_healthy
+
+    depends_on:
+      - cart
+      - payment
+      - product-catalog
+ main
     ports:
       - "127.0.0.1:5050:5050"
 
@@ -114,6 +129,7 @@ services:
       SHIPPING_ADDR: shipping:50050
       AD_ADDR: ad:9555
       RECOMMENDATION_ADDR: recommendation:9001
+ feature/shop-dependencies
 
       # OpenTelemetry configuration
       ENV_PLATFORM: "local"
@@ -132,6 +148,12 @@ services:
         condition: service_started
       shipping:
         condition: service_healthy
+
+    depends_on:
+      - cart
+      - checkout
+      - product-catalog
+ main
     ports:
       - "127.0.0.1:8080:8080"
 
