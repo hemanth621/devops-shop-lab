@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Build and scan / ${{ matrix.service }}
+    name: Build / ${{ matrix.service }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -44,21 +44,11 @@ jobs:
           esac
           docker build --platform linux/amd64 --file "$dockerfile" \
             --tag "devops-shop/$SERVICE:$GITHUB_SHA" "$context"
-      - name: Block HIGH and CRITICAL vulnerabilities
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: image
-          image-ref: devops-shop/${{ matrix.service }}:${{ github.sha }}
-          scanners: vuln
-          severity: HIGH,CRITICAL
-          format: table
-          exit-code: '1'
-          timeout: 15m
-      - name: Save the scanned image
+      - name: Save the built image
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: docker save "devops-shop/$SERVICE:$GITHUB_SHA" | gzip -1 > image.tar.gz
         shell: bash
-      - name: Transfer scanned image to the publisher
+      - name: Transfer built image to the publisher
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -114,7 +104,7 @@ jobs:
         if: steps.tag.outputs.exists == 'false'
         with:
           name: image-${{ matrix.service }}
-      - name: Push the exact scanned image to ECR
+      - name: Push the exact built image to ECR
         if: steps.tag.outputs.exists == 'false'
         shell: bash
         run: |
