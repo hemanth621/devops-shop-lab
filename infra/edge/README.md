@@ -30,18 +30,27 @@ aws eks list-pod-identity-associations --region ap-south-1 --cluster-name devops
 terraform output certificate_arn
 ~~~
 
-## 3. Publish only when the frontend is ready
+## 3. Provision the public ALB with Terraform
 
-The Terraform output creates no Ingress by itself. Confirm the cluster context and a healthy shop/frontend ClusterIP Service on port 8080. Inspect the generated YAML first. Applying it creates a public ALB and redirects HTTP to HTTPS. ExternalDNS uses the Ingress host and ALB address to publish DNS.
+Deploy the application privately first. Check that shop/frontend exposes port 8080, has ready endpoints and responds to GET /. Verify the hostname is safe to publish and that the controller can discover two public subnets. The GitHub Actions role needs permissions to read Services and manage Ingress in shop.
 
 ~~~bash
-kubectl -n shop get service frontend
-terraform output -raw frontend_ingress
-terraform output -raw frontend_ingress | kubectl apply -f -
+kubectl -n shop get svc frontend
+kubectl -n shop get endpointslices -l kubernetes.io/service-name=frontend
+kubectl -n shop get ingress
+~~~
+
+Only one system should own shop/frontend. If it already exists, stop managing it with kubectl or GitOps and import it into the Edge state with the flag enabled before applying. Do not separately apply frontend_ingress or the application Ingress template.
+
+Change publish_frontend to true in infra/edge/frontend.auto.tfvars once ready. The existing main workflow sets enable_https=true. A merge to main triggers core and Edge apply. This publishes the app and incurs ALB charges. Terraform manages the Ingress, the AWS controller manages the ALB and pod targets, and ExternalDNS manages the hostname. Terraform waits for an address. Check target health and DNS separately.
+
+~~~bash
 kubectl -n shop get ingress frontend
+terraform output -raw alb_dns_name
 curl -I "https://$(terraform output -raw hostname)"
 ~~~
 
 ## Cleanup
 
-Delete the frontend Ingress first and wait for the ALB to disappear. ExternalDNS uses upsert-only. Review and remove only the shop DNS records and their ownership TXT records. Leave the ACM proof for Terraform. Destroy this edge stack before destroying EKS. A zone created here is managed by this state, so keep the state if retaining that zone. An existing zone selected by lookup is never deleted by this stack.
+Keep EKS and both controllers running while removing the Ingress. The normal edge-apply job rejects planned deletions. To remove just the ALB, set publish_frontend=false with enable_https=true and review a manual Terraform plan in the initialized Edge root. Apply only if the planned deletion is the intended Ingress. Verify ALB removal. ExternalDNS uses upsert-only, so review DNS records and remove only the shop records and their ownership TXT records. Leave ACM validation records under Terraform management. Destroy Edge before core. Destroying Edge can delete a hosted zone created by this stack.
+
